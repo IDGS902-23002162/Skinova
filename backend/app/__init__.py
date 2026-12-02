@@ -64,6 +64,7 @@ def create_app(config_name='default'):
     from app.modules.notificaciones import models as notificaciones_models
     from app.modules.mobil import models as mobil_models
     from app.modules.monitoreo_ambiental import models as monitoreo_ambiental_models
+    from app.modules.notificaciones_monitoreo import models as notificaciones_monitoreo_models
 
     from app.modules.users.routes import users_bp
     from app.modules.creador_rutinas.routes import rutinas_bp
@@ -77,6 +78,7 @@ def create_app(config_name='default'):
     from app.modules.monitoreo_ambiental.routes import ambiente_bp
     from app.modules.directorio.routes import directorio_bp
     from app.modules.busqueda_ia.routes import ai_analysis_bp
+    from app.modules.notificaciones_monitoreo.routes import notificaciones_monitoreo_bp
 
     app.register_blueprint(ai_analysis_bp)
     app.register_blueprint(users_bp)
@@ -90,6 +92,7 @@ def create_app(config_name='default'):
     app.register_blueprint(rutinas_bp)
     app.register_blueprint(ambiente_bp)
     app.register_blueprint(directorio_bp)
+    app.register_blueprint(notificaciones_monitoreo_bp)
     
 
 
@@ -143,36 +146,40 @@ def create_app(config_name='default'):
 
     @app.after_request
     def _track_request_end(response):
-        if (
-            request.method == 'OPTIONS'
-            or not request.path.startswith('/api/')
-            or request.path in ('/api/mobil/performance', '/api/mobil/bitacora')
-        ):
+        if request.method == 'OPTIONS':
             return response
 
         start = getattr(g, '_req_start', None)
         duration_ms = round((time.perf_counter() - start) * 1000, 1) if start else 0.0
         path = request.url_rule.rule if request.url_rule else request.path
         is_ai = path in AI_ENDPOINT_PATHS or 'analyze' in path or 'face-id' in path
+        should_log_request = (
+            request.path.startswith('/api/')
+            and request.path not in ('/api/mobil/performance', '/api/mobil/bitacora', '/api/mobil/logs/latest')
+        )
 
         try:
-            log = mobil_models.ApiRequestLog(
-                method=request.method,
-                path=path,
-                status_code=response.status_code,
-                duration_ms=duration_ms,
-                is_ai=is_ai,
-            )
-            db.session.add(log)
+            if should_log_request:
+                log = mobil_models.ApiRequestLog(
+                    method=request.method,
+                    path=path,
+                    status_code=response.status_code,
+                    duration_ms=duration_ms,
+                    is_ai=is_ai,
+                )
+                db.session.add(log)
 
-            # ponytail: reutiliza after_request para poblar SystemLog sin middleware extra
             evt = None
+            notification_type = None
             if response.status_code >= 500:
                 evt = ('error', f"Error {response.status_code} en {request.method} {path}")
+                notification_type = 'logica'
             elif response.status_code in (401, 403):
                 evt = ('warning', f"Acceso denegado ({response.status_code}) en {request.method} {path}")
+                notification_type = 'seguridad'
             elif is_ai and duration_ms > 5000:
                 evt = ('warning', f"Respuesta lenta de IA ({round(duration_ms / 1000, 2)}s) en {path}")
+                notification_type = 'rendimiento'
             elif path in ('/api/verify-checkout-session', '/api/cancel-subscription') and response.status_code < 400:
                 evt = ('success', f"Operación de suscripción completada ({path})")
 
@@ -184,9 +191,18 @@ def create_app(config_name='default'):
                     component=request.endpoint or path,
                 ))
 
-            db.session.commit()
+            if notification_type:
+                db.session.add(notificaciones_monitoreo_models.NotificationMonitoreo(
+                    type=notification_type,
+                    description=evt[1],
+                    was_send=False,
+                ))
+
+            if should_log_request or evt:
+                db.session.commit()
         except Exception:
             db.session.rollback()
+            app.logger.exception("No se pudo persistir la telemetría de la solicitud.")
 
         return response
 

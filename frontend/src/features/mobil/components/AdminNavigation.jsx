@@ -6,6 +6,7 @@ import {
   Activity,
   ShieldAlert,
   Settings,
+  FileText,
   X,
   ChevronUp,
 } from "lucide-react";
@@ -40,6 +41,13 @@ const adminModules = [
     label: "Bitácora",
     sublabel: "Seguridad & Logs",
     icon: ShieldAlert,
+  },
+  {
+    id: "logs",
+    path: "/admin/logs",
+    label: "Logs",
+    sublabel: "Último archivo .log",
+    icon: FileText,
   },
   {
     id: "administracion",

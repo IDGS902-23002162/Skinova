@@ -18,6 +18,7 @@ import AdminLayout from "../features/mobil/components/AdminLayout";
 import GestionUsuarios from "../features/mobil/gestion_usuarios/GestionUsuarios";
 import Rendimiento from "../features/mobil/rendimiento/Rendimiento";
 import Bitacora from "../features/mobil/bitacora/Bitacora";
+import ArchivoLogs from "../features/mobil/visor_logs/ArchivoLogs";
 import Administracion from "../features/mobil/administracion/Administracion";
 import SubscriptionsPage from "../features/suscripciones/pages/SubscriptionsPage";
 import RoutineCreatorPage from "../features/creador_rutinas/components/RoutineCreatorPage";
@@ -210,6 +211,7 @@ export default function App() {
       <Route path="/admin/usuarios" element={<AdminGuard><GestionUsuarios /></AdminGuard>} />
       <Route path="/admin/rendimiento" element={<AdminGuard><Rendimiento /></AdminGuard>} />
       <Route path="/admin/bitacora" element={<AdminGuard><Bitacora /></AdminGuard>} />
+      <Route path="/admin/logs" element={<AdminGuard><ArchivoLogs /></AdminGuard>} />
       <Route path="/admin/administracion" element={<AdminGuard><Administracion /></AdminGuard>} />
       <Route path="/suscripciones" element={<SubscriptionsPage />} />
       <Route path="/subscriptions" element={<SubscriptionsPage />} />
