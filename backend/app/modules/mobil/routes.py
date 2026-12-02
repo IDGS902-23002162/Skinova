@@ -1,5 +1,6 @@
 import os
 import json
+import ipaddress
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 import re
@@ -57,6 +58,53 @@ def _extract_clerk_primary_email(clerk_user):
 
     first_email = getattr(email_addresses[0], 'email_address', None)
     return first_email or None
+
+
+def _is_non_public_ip(ip_str):
+    if not ip_str:
+        return True
+    try:
+        addr = ipaddress.ip_address(ip_str)
+        return addr.is_loopback or addr.is_private
+    except ValueError:
+        return ip_str.lower() == "localhost"
+
+
+def _resolve_client_ip(clerk=None, user_id=None):
+    """Devuelve la IP pública real desde cabeceras de proxy o, si es local/loopback, desde la sesión de Clerk."""
+    xff_parts = [p.strip() for p in (request.headers.get("X-Forwarded-For") or "").split(",") if p.strip()]
+    candidates = [
+        request.headers.get("CF-Connecting-IP"),
+        *xff_parts,
+        request.headers.get("X-Real-IP"),
+        request.remote_addr,
+    ]
+    http_ip = ""
+    for raw in candidates:
+        cand = (raw or "").strip()
+        if not cand:
+            continue
+        if not http_ip:
+            http_ip = cand
+        if not _is_non_public_ip(cand):
+            return cand
+
+    # ponytail: consulta Clerk solo cuando Flask recibe IP local/privada (localhost o proxy sin X-Forwarded-For)
+    if clerk and user_id:
+        try:
+            sessions = clerk.sessions.list(user_id=user_id, limit=5) or []
+            if not isinstance(sessions, list):
+                sessions = getattr(sessions, "data", []) or []
+            sessions = sorted(sessions, key=lambda s: getattr(s, "last_active_at", 0) or 0, reverse=True)
+            for sess in sessions:
+                activity = getattr(sess, "latest_activity", None)
+                clerk_ip = (getattr(activity, "ip_address", None) or "").strip()
+                if clerk_ip and not _is_non_public_ip(clerk_ip):
+                    return clerk_ip
+        except Exception as e:
+            print(f"No se pudo obtener IP desde Clerk para {user_id}: {e}")
+
+    return http_ip or "IP desconocida"
 
 
 def _resolve_actor_email(user_id):
@@ -895,7 +943,7 @@ def log_admin_login():
             return jsonify({"error": "Solo administradores"}), 403
 
         admin_email = _extract_clerk_primary_email(cu) or _resolve_actor_email(g.user_id)
-        ip = request.headers.get('X-Forwarded-For', request.remote_addr or 'IP desconocida').split(',')[0].strip()
+        ip = _resolve_client_ip(clerk=clerk, user_id=g.user_id)
 
         record_audit_log(
             event_type='login',
@@ -938,7 +986,7 @@ def log_admin_logout():
             return jsonify({"error": "Solo administradores"}), 403
 
         admin_email = _extract_clerk_primary_email(cu) or _resolve_actor_email(actor_id)
-        ip = request.headers.get('X-Forwarded-For', request.remote_addr or 'IP desconocida').split(',')[0].strip()
+        ip = _resolve_client_ip(clerk=clerk, user_id=actor_id)
 
         record_audit_log(
             event_type='logout',
