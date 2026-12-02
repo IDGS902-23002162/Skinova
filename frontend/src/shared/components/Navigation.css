@@ -14,7 +14,6 @@
   border-right: 1px solid var(--arena);
   display: flex;
   flex-direction: column;
-  transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
   z-index: 100;
   box-shadow: 2px 0 10px rgba(29, 40, 37, 0.02);
 }
@@ -153,12 +152,13 @@
     bottom: 0;
     left: 0;
     width: 100%;
-    height: 80px; /* Base height for bottom bar */
+    height: 104px;
     border-right: none;
     border-top: 1px solid var(--arena);
     border-radius: 20px 20px 0 0;
     padding-bottom: env(safe-area-inset-bottom);
     box-shadow: 0 -4px 20px rgba(29, 40, 37, 0.05);
+    transition: height 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
   }
 
   .nav-header {
@@ -175,6 +175,7 @@
   .nav-section {
     flex: 1;
     justify-content: center;
+    min-width: 0;
   }
 
   .section-title {
@@ -182,9 +183,10 @@
   }
 
   .nav-list {
-    flex-direction: row;
-    justify-content: space-around;
-    padding: 0 8px;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 2px;
+    padding: 0 4px;
     height: 100%;
     align-items: center;
   }
@@ -192,10 +194,12 @@
   .nav-item {
     flex-direction: column;
     gap: 4px;
-    padding: 8px;
+    padding: 8px 0;
     border-radius: 12px;
     font-size: 0.7rem;
     justify-content: center;
+    min-height: 44px;
+    box-sizing: border-box;
     background-color: transparent !important; /* Overwrite active bg */
   }
   
@@ -229,7 +233,12 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    padding: 8px 0 4px 0;
+    min-height: 44px;
+    padding: 4px 0;
+    border: 0;
+    background: transparent;
+    color: var(--bosque-profundo);
+    font: 600 0.75rem var(--font-text);
     cursor: pointer;
   }
 
@@ -263,6 +272,7 @@
   }
 
   .skinova-nav.expanded .nav-list {
+    display: flex;
     flex-direction: row;
     flex-wrap: wrap;
     justify-content: flex-start;
@@ -306,10 +316,6 @@
     display: flex;
   }
 
-  .skinova-nav.expanded .mobile-drag-indicator {
-    padding-top: 16px;
-  }
-  
   .skinova-nav.expanded .drag-icon {
     display: none;
   }
@@ -324,6 +330,10 @@
     color: var(--bosque-medio);
     cursor: pointer;
     padding: 8px;
+    min-width: 44px;
+    min-height: 44px;
+    align-items: center;
+    justify-content: center;
     border-radius: 50%;
     background-color: var(--arena);
   }
@@ -340,6 +350,14 @@
     backdrop-filter: blur(2px);
     touch-action: none;
     overscroll-behavior: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skinova-nav,
+  .skinova-nav .nav-item,
+  .skinova-nav .nav-icon {
+    transition: none;
   }
 }
 

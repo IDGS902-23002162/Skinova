@@ -3,7 +3,10 @@ from flask import Blueprint, request, jsonify, g
 from app.auth import require_auth
 from app.extensions import db
 from app.modules.users.models import User
+from app.modules.perfil_salud.models import UserProfile
+from app.modules.monitoreo_ambiental.models import UserEnvironmentalPreference
 from app.modules.monitoreo_ambiental.services import (
+    get_current_weather,
     get_environmental_data,
     get_or_create_user_preferences,
     get_environmental_routine_context,
@@ -73,6 +76,35 @@ def get_current_environment():
     data["useLocation"] = prefs.use_location if prefs else False
 
     return jsonify(data), 200
+
+
+@ambiente_bp.route("/summary", methods=["GET"])
+@require_auth
+def get_environment_summary():
+    preference = (
+        UserEnvironmentalPreference.query.join(User)
+        .filter(User.clerk_user_id == g.user_id)
+        .first()
+    )
+    city = preference.city_name if preference else None
+    lat = lon = None
+    if preference and preference.use_location:
+        lat, lon = preference.latitude, preference.longitude
+    if not city:
+        profile = UserProfile.query.join(User).filter(User.clerk_user_id == g.user_id).first()
+        city = profile.manual_city if profile else None
+
+    try:
+        resolved_city, _, _, current = get_current_weather(city, lat, lon)
+        temperature = current.get("temperature_2m")
+        uv_index = current.get("uv_index")
+        return jsonify({
+            "city": resolved_city,
+            "temp": round(temperature) if temperature is not None else None,
+            "uv": round(uv_index, 1) if uv_index is not None else None,
+        })
+    except Exception:
+        return jsonify({"error": "Servicio meteorológico no disponible"}), 503
 
 
 @ambiente_bp.route("/preference", methods=["GET"])

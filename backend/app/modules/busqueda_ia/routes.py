@@ -1,8 +1,9 @@
-from flask import Blueprint, request, jsonify
+from flask import Blueprint, request, jsonify, g
 from app.auth import require_auth
 from app.extensions import db
 from app.modules.busqueda_ia.utils import get_current_user_data
 from app.modules.ai_history.models import AiHistory
+from app.modules.users.models import User
 from app.services.gemini_service import process_product_analysis
 
 # Declaración del Blueprint
@@ -108,6 +109,21 @@ def get_ai_history():
             "error": "Error interno al recuperar historial",
             "message": str(e)
         }), 500
+
+
+@ai_analysis_bp.route('/history/latest', methods=['GET'])
+@require_auth
+def get_latest_product_query():
+    record = (
+        AiHistory.query.join(User)
+        .filter(User.clerk_user_id == g.user_id, AiHistory.interaction_type == "product_query")
+        .order_by(AiHistory.created_at.desc(), AiHistory.id.desc())
+        .first()
+    )
+    if not record:
+        return jsonify(None)
+
+    return jsonify({"title": record.subject or record.query_text or "Consulta de producto"})
 
 
 @ai_analysis_bp.route('/history/<history_id>', methods=['DELETE'])

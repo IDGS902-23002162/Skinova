@@ -303,6 +303,43 @@ def get_routines():
         return jsonify({"error": f"Error interno en /api/rutinas: {str(e)}"}), 500
 
 
+@rutinas_bp.route("/summary", methods=["GET"])
+@require_auth
+def get_routine_summary():
+    user = User.query.filter_by(clerk_user_id=g.user_id).first()
+    if not user:
+        return jsonify({"routine": None})
+
+    version = (
+        RoutineVersion.query.filter_by(user_id=user.id, is_active=True)
+        .order_by(RoutineVersion.created_at.desc(), RoutineVersion.id.desc())
+        .first()
+    )
+    if not version:
+        return jsonify({"routine": None})
+
+    completed = {
+        log.step_id
+        for log in RoutineCompletionLog.query.filter_by(
+            user_id=user.id, completed_date=date.today()
+        ).all()
+    }
+    routine = {
+        "matutina": {"total": 0, "completed": 0, "firstStep": None},
+        "nocturna": {"total": 0, "completed": 0, "firstStep": None},
+    }
+    for step in version.steps:
+        if step.is_paused or step.period not in routine:
+            continue
+        period = routine[step.period]
+        if period["firstStep"] is None:
+            period["firstStep"] = {"category": step.category, "name": step.product_name}
+        period["total"] += 1
+        period["completed"] += int(step.id in completed)
+
+    return jsonify({"routine": routine})
+
+
 @rutinas_bp.route("/generate", methods=["POST"])
 @require_auth
 def generate_new_routine_version():
