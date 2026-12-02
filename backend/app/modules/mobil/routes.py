@@ -1,8 +1,11 @@
 import os
 import json
+import ipaddress
 from datetime import datetime, timezone, timedelta
+from pathlib import Path
+import re
 from sqlalchemy import func
-from flask import Blueprint, request, jsonify, g
+from flask import Blueprint, request, jsonify, g, current_app
 from clerk_backend_api import Clerk
 from app.extensions import db
 from app.auth import require_auth
@@ -55,6 +58,53 @@ def _extract_clerk_primary_email(clerk_user):
 
     first_email = getattr(email_addresses[0], 'email_address', None)
     return first_email or None
+
+
+def _is_non_public_ip(ip_str):
+    if not ip_str:
+        return True
+    try:
+        addr = ipaddress.ip_address(ip_str)
+        return addr.is_loopback or addr.is_private
+    except ValueError:
+        return ip_str.lower() == "localhost"
+
+
+def _resolve_client_ip(clerk=None, user_id=None):
+    """Devuelve la IP pública real desde cabeceras de proxy o, si es local/loopback, desde la sesión de Clerk."""
+    xff_parts = [p.strip() for p in (request.headers.get("X-Forwarded-For") or "").split(",") if p.strip()]
+    candidates = [
+        request.headers.get("CF-Connecting-IP"),
+        *xff_parts,
+        request.headers.get("X-Real-IP"),
+        request.remote_addr,
+    ]
+    http_ip = ""
+    for raw in candidates:
+        cand = (raw or "").strip()
+        if not cand:
+            continue
+        if not http_ip:
+            http_ip = cand
+        if not _is_non_public_ip(cand):
+            return cand
+
+    # ponytail: consulta Clerk solo cuando Flask recibe IP local/privada (localhost o proxy sin X-Forwarded-For)
+    if clerk and user_id:
+        try:
+            sessions = clerk.sessions.list(user_id=user_id, limit=5) or []
+            if not isinstance(sessions, list):
+                sessions = getattr(sessions, "data", []) or []
+            sessions = sorted(sessions, key=lambda s: getattr(s, "last_active_at", 0) or 0, reverse=True)
+            for sess in sessions:
+                activity = getattr(sess, "latest_activity", None)
+                clerk_ip = (getattr(activity, "ip_address", None) or "").strip()
+                if clerk_ip and not _is_non_public_ip(clerk_ip):
+                    return clerk_ip
+        except Exception as e:
+            print(f"No se pudo obtener IP desde Clerk para {user_id}: {e}")
+
+    return http_ip or "IP desconocida"
 
 
 def _resolve_actor_email(user_id):
@@ -893,7 +943,7 @@ def log_admin_login():
             return jsonify({"error": "Solo administradores"}), 403
 
         admin_email = _extract_clerk_primary_email(cu) or _resolve_actor_email(g.user_id)
-        ip = request.headers.get('X-Forwarded-For', request.remote_addr or 'IP desconocida').split(',')[0].strip()
+        ip = _resolve_client_ip(clerk=clerk, user_id=g.user_id)
 
         record_audit_log(
             event_type='login',
@@ -936,7 +986,7 @@ def log_admin_logout():
             return jsonify({"error": "Solo administradores"}), 403
 
         admin_email = _extract_clerk_primary_email(cu) or _resolve_actor_email(actor_id)
-        ip = request.headers.get('X-Forwarded-For', request.remote_addr or 'IP desconocida').split(',')[0].strip()
+        ip = _resolve_client_ip(clerk=clerk, user_id=actor_id)
 
         record_audit_log(
             event_type='logout',
@@ -1147,3 +1197,169 @@ def broadcast_notification():
     except Exception as e:
         db.session.rollback()
         return jsonify({"error": str(e)}), 500
+
+
+_LOG_LINE_RE = re.compile(
+    r'^(?P<timestamp>\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2}(?:[.,]\d+)?)\s*\|\s*(?P<level>[A-Z]+)\s*\|\s*(?P<message>.*)$'
+)
+
+
+def _discover_log_files():
+    """
+    Busca archivos .log dentro de backend/logs (recursivo) y backend/ (nivel raíz e instance/),
+    ordenados del más reciente al más antiguo por fecha de modificación.
+    """
+    backend_root = Path(current_app.root_path).parent.resolve()
+    candidates = {}
+
+    search_roots = [
+        (backend_root / 'logs', True),
+        (backend_root, False),
+        (backend_root / 'instance', False),
+    ]
+
+    for directory, recursive in search_roots:
+        if not directory.is_dir():
+            continue
+        iterator = directory.rglob('*.log') if recursive else directory.glob('*.log')
+        for p in iterator:
+            if not p.is_file():
+                continue
+            resolved = p.resolve()
+            # Seguridad: garantizar que el archivo esté dentro de backend_root
+            try:
+                rel = resolved.relative_to(backend_root)
+            except ValueError:
+                continue
+            key = str(resolved)
+            if key not in candidates:
+                stat = resolved.stat()
+                candidates[key] = {
+                    'path': resolved,
+                    'name': resolved.name,
+                    'relative_path': rel.as_posix(),
+                    'size_bytes': stat.st_size,
+                    'mtime': stat.st_mtime,
+                    'modified_at': datetime.fromtimestamp(stat.st_mtime, tz=timezone.utc).astimezone().isoformat(),
+                }
+
+    files = list(candidates.values())
+    files.sort(key=lambda item: item['mtime'], reverse=True)
+    return files
+
+
+def _parse_log_line(line_number, raw_line):
+    match = _LOG_LINE_RE.match(raw_line)
+    if match:
+        return {
+            'line_number': line_number,
+            'raw': raw_line,
+            'timestamp': match.group('timestamp'),
+            'level': match.group('level').upper(),
+            'message': match.group('message'),
+        }
+
+    upper = raw_line.upper()
+    level = 'INFO'
+    if 'CRITICAL' in upper or 'FATAL' in upper or 'TRACEBACK' in upper:
+        level = 'CRITICAL'
+    elif 'ERROR' in upper or 'RESULTADO=FAIL' in upper or 'FAIL' in upper:
+        level = 'ERROR'
+    elif 'WARNING' in upper or 'WARN' in upper:
+        level = 'WARNING'
+    elif 'DEBUG' in upper:
+        level = 'DEBUG'
+
+    return {
+        'line_number': line_number,
+        'raw': raw_line,
+        'timestamp': None,
+        'level': level,
+        'message': raw_line,
+    }
+
+
+@mobil_bp.route('/logs/latest', methods=['GET'])
+@require_auth
+def get_latest_log_file():
+    """
+    Lee el último archivo .log generado en el servidor (o uno específico por ?file=relative_path).
+    Devuelve metadatos, archivos disponibles, contenido en texto y líneas parseadas.
+    """
+    try:
+        files = _discover_log_files()
+        if not files:
+            return jsonify({
+                'success': True,
+                'exists': False,
+                'file': None,
+                'available_files': [],
+                'content': '',
+                'lines': [],
+                'message': 'No se encontraron archivos .log en el servidor.',
+            }), 200
+
+        requested = (request.args.get('file') or '').strip()
+        target = None
+        if requested:
+            target = next(
+                (f for f in files if f['relative_path'] == requested or f['name'] == requested),
+                None,
+            )
+            if not target:
+                return jsonify({'error': 'Archivo de log no encontrado'}), 404
+        else:
+            target = files[0]
+
+        try:
+            tail = int(request.args.get('tail', 1000))
+        except (TypeError, ValueError):
+            tail = 1000
+        tail = max(0, min(tail, 5000))
+
+        raw_text = target['path'].read_text(encoding='utf-8', errors='replace')
+        all_lines = raw_text.splitlines()
+        total_lines = len(all_lines)
+
+        if tail > 0 and total_lines > tail:
+            start_index = total_lines - tail
+            selected_lines = all_lines[start_index:]
+            truncated = True
+        else:
+            start_index = 0
+            selected_lines = all_lines
+            truncated = False
+
+        parsed_lines = [
+            _parse_log_line(start_index + idx + 1, line)
+            for idx, line in enumerate(selected_lines)
+        ]
+
+        available_files = [
+            {
+                'name': f['name'],
+                'relative_path': f['relative_path'],
+                'size_bytes': f['size_bytes'],
+                'modified_at': f['modified_at'],
+            }
+            for f in files
+        ]
+
+        return jsonify({
+            'success': True,
+            'exists': True,
+            'file': {
+                'name': target['name'],
+                'relative_path': target['relative_path'],
+                'size_bytes': target['size_bytes'],
+                'modified_at': target['modified_at'],
+                'total_lines': total_lines,
+                'returned_lines': len(selected_lines),
+                'truncated': truncated,
+            },
+            'available_files': available_files,
+            'content': '\n'.join(selected_lines),
+            'lines': parsed_lines,
+        }), 200
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500

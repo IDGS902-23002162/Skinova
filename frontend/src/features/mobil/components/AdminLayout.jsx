@@ -4,6 +4,24 @@ import AdminNavigation from "./AdminNavigation";
 import "./AdminLayout.css";
 import "./MobilShared.css";
 
+export function recordAdminLogout(clerkUserId) {
+  const uid = clerkUserId || sessionStorage.getItem("admin_audit_uid");
+  if (!uid) return;
+  sessionStorage.removeItem("admin_audit_uid");
+  sessionStorage.removeItem("admin_login_logged");
+
+  const apiBase = (import.meta.env.VITE_API_URL || "/api").replace(/\/+$/, "");
+  fetch(`${apiBase}/mobil/audit/admin-logout`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    keepalive: true,
+    body: JSON.stringify({
+      clerk_user_id: uid,
+      reason: "Cierre de sesión desde panel administrativo",
+    }),
+  }).catch((err) => console.error("Error registrando admin-logout:", err));
+}
+
 /**
  * AdminLayout — wrapper que coloca la navegación de admin
  * (sidebar en desktop, bottom-nav en móvil) y el contenido principal.
@@ -37,19 +55,7 @@ export default function AdminLayout({ children }) {
 
       // 2. Si había un admin logueado y ahora activeUser es null -> cerró sesión
       if (!activeUser && savedUid) {
-        sessionStorage.removeItem("admin_audit_uid");
-        sessionStorage.removeItem("admin_login_logged");
-
-        const apiBase = import.meta.env.VITE_API_URL || "http://localhost:5000/api";
-        fetch(`${apiBase}/mobil/audit/admin-logout`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          keepalive: true,
-          body: JSON.stringify({
-            clerk_user_id: savedUid,
-            reason: "Cierre de sesión desde panel administrativo",
-          }),
-        }).catch((err) => console.error("Error registrando admin-logout:", err));
+        recordAdminLogout(savedUid);
       }
     };
 

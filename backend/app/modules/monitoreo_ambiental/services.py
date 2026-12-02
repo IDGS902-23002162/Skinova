@@ -193,7 +193,7 @@ def _build_dermatological_advice(city_name, temp, humidity, uv, uv_level, aqi, a
     return ai_summary, tips[:3]
 
 
-def get_environmental_data(city_name=None, lat=None, lon=None, user_id=None, force_refresh=False):
+def get_current_weather(city_name=None, lat=None, lon=None):
     resolved_city = (city_name or "").strip()
 
     # 1. Si llegaron coordenadas GPS sin nombre de ciudad válido, resolver por geocodificación inversa
@@ -217,7 +217,11 @@ def get_environmental_data(city_name=None, lat=None, lon=None, user_id=None, for
         timeout=6,
     )
     weather_resp.raise_for_status()
-    curr = weather_resp.json().get("current") or {}
+    return resolved_city, lat, lon, weather_resp.json().get("current") or {}
+
+
+def get_environmental_data(city_name=None, lat=None, lon=None, user_id=None, force_refresh=False):
+    resolved_city, lat, lon, curr = get_current_weather(city_name, lat, lon)
 
     temp = round(float(curr.get("temperature_2m", 24)))
     feels_like = round(float(curr.get("apparent_temperature", temp)))

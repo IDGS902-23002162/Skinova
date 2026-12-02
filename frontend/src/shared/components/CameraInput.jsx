@@ -23,14 +23,19 @@ export function AiChat({
 
   const fileInputRef = useRef(null);
 
-  // Sincronizar si cambia desde afuera
   useEffect(() => {
     setInternalText(productText);
   }, [productText]);
 
+  // Sincronizar estado tanto al cargar como al eliminar la foto en caché/props
   useEffect(() => {
     if (capturedImage) {
       setCameraState('photo');
+    } else {
+      setCameraState((prev) => (prev === 'camera' ? 'camera' : 'idle'));
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
     }
   }, [capturedImage]);
 
@@ -47,15 +52,35 @@ export function AiChat({
     setCameraState('camera');
   };
 
-  const stopCamera = () => {
-    setCameraState(capturedImage ? 'photo' : 'idle');
+  const stopCamera = (nextState) => {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((track) => track.stop());
+      streamRef.current = null;
+    }
+    if (videoRef.current) {
+      videoRef.current.srcObject = null;
+    }
+    if (typeof nextState === 'string') {
+      setCameraState(nextState);
+    } else {
+      setCameraState(capturedImage ? 'photo' : 'idle');
+    }
   };
 
-  const handleOverlayCapture = (dataUrl) => {
-    if (onImageCaptured) {
-      onImageCaptured(dataUrl);
+  const capturePhoto = () => {
+    const video = videoRef.current;
+    const canvas = canvasRef.current;
+    if (video && canvas) {
+      canvas.width = video.videoWidth || 640;
+      canvas.height = video.videoHeight || 480;
+      const context = canvas.getContext('2d');
+      context.drawImage(video, 0, 0, canvas.width, canvas.height);
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.9);
+      if (onImageCaptured) {
+        onImageCaptured(dataUrl);
+      }
+      stopCamera('photo');
     }
-    setCameraState('photo');
   };
 
   const handleFileUpload = (e) => {
@@ -72,8 +97,7 @@ export function AiChat({
       if (onImageCaptured) {
         onImageCaptured(dataUrl);
       }
-      stopCamera();
-      setCameraState('photo');
+      stopCamera('photo');
     };
     reader.readAsDataURL(file);
   };
@@ -91,7 +115,7 @@ export function AiChat({
   const clearAllFields = (e) => {
     if (e) e.preventDefault();
     setInternalText('');
-    stopCamera();
+    stopCamera('idle');
     clearPhoto();
     setErrorMessage('');
     if (onClearAll) {
@@ -123,7 +147,6 @@ export function AiChat({
   return (
     <div className="pa-wrapper">
       <div className="pa-form-inner">
-        {/* Input de texto */}
         <div className="pa-field">
           <label className="pa-label" htmlFor="product-name-input">
             {labelProduct}
@@ -134,7 +157,7 @@ export function AiChat({
             name="product"
             type="text"
             autoComplete="off"
-            placeholder={placeholderProduct}
+            placeholder=""
             value={internalText}
             onChange={handleTextChange}
             onKeyDown={handleKeyDown}
@@ -142,7 +165,6 @@ export function AiChat({
           />
         </div>
 
-        {/* Sección de Cámara */}
         <fieldset className="pa-field">
           <legend className="pa-label">{labelCamera}</legend>
 
@@ -182,11 +204,24 @@ export function AiChat({
               />
             </div>
 
-            <FullScreenCameraOverlay
-              isOpen={cameraState === 'camera'}
-              onCapture={handleOverlayCapture}
-              onClose={stopCamera}
-            />
+            <div className="pa-view pa-view--camera">
+              <video
+                ref={videoRef}
+                className="pa-media"
+                autoPlay
+                playsInline
+                muted
+                aria-label="Vista previa de la cámara"
+              />
+              <div className="pa-overlay">
+                <button type="button" className="pa-btn pa-btn--primary" onClick={capturePhoto}>
+                  Capturar foto
+                </button>
+                <button type="button" className="pa-btn pa-btn--ghost" onClick={() => stopCamera()}>
+                  Cancelar
+                </button>
+              </div>
+            </div>
 
             <div className="pa-view pa-view--photo">
               {capturedImage && (
@@ -204,7 +239,6 @@ export function AiChat({
           </div>
         </fieldset>
 
-        {/* Botones de Acción */}
         {showActions && (
           <div className="pa-actions">
             <button

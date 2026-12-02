@@ -156,6 +156,26 @@
   color: rgba(246, 243, 236, 0.5);
 }
 
+.admin-nav-logout-desktop {
+  border: none;
+  border-top: 1px solid rgba(169, 196, 181, 0.15);
+  border-radius: 12px;
+  background: transparent;
+  width: 100%;
+  padding-top: 0.9rem;
+  margin-top: auto;
+  text-align: left;
+}
+
+.admin-nav-logout-desktop .admin-nav-item-icon,
+.admin-nav-logout-desktop .admin-nav-item-label {
+  color: var(--terracota);
+}
+
+.admin-nav-logout-desktop:hover {
+  background: rgba(201, 130, 104, 0.14);
+}
+
 /* ════════════════════════════════════════════
    BOTTOM NAV — MOBILE
 ═════════════════════════════════════════════ */
@@ -242,6 +262,27 @@
 .admin-nav-mobile-item.active {
   color: var(--crema);
   background: rgba(169, 196, 181, 0.12);
+}
+
+.admin-nav-mobile-logout,
+.admin-nav-expanded-logout {
+  border: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+.admin-nav-mobile-logout,
+.admin-nav-mobile-logout:hover,
+.admin-nav-expanded-logout .admin-nav-expanded-icon,
+.admin-nav-expanded-logout .admin-nav-expanded-label {
+  color: var(--terracota);
+}
+
+.admin-nav-expanded-logout {
+  width: 100%;
+  text-align: left;
+  border-top: 1px solid rgba(169, 196, 181, 0.12);
+  margin-top: 0.25rem;
 }
 
 /* Panel expandido */
@@ -367,6 +408,12 @@
 
   .admin-nav-mobile {
     display: block;
+  }
+
+  .admin-nav-mobile-item {
+    min-width: 0;
+    flex: 1;
+    padding: 0.4rem 0.25rem;
   }
 }
 

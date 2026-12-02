@@ -9,7 +9,7 @@ import MaintenanceModal from "../shared/components/MaintenanceModal";
 import { useAppConfig } from "../shared/hooks/useAppConfig";
 import LogoutTransition from "../features/autenticacion/components/LogoutTransition";
 import MainLayout from "../shared/components/MainLayout";
-import { useApi } from "../shared/hooks/useApi";
+import DashboardPage from "../features/dashboard/pages/DashboardPage";
 import OnboardingGate from "../features/perfil_salud/components/onboarding/OnboardingGate";
 import ConsultaIaView from "../features/consulta_ia/pages/consulta_ia";
 import { ProfileProvider } from "../features/perfil_salud/hooks/useProfileData";
@@ -18,6 +18,7 @@ import AdminLayout from "../features/mobil/components/AdminLayout";
 import GestionUsuarios from "../features/mobil/gestion_usuarios/GestionUsuarios";
 import Rendimiento from "../features/mobil/rendimiento/Rendimiento";
 import Bitacora from "../features/mobil/bitacora/Bitacora";
+import ArchivoLogs from "../features/mobil/visor_logs/ArchivoLogs";
 import Administracion from "../features/mobil/administracion/Administracion";
 import SubscriptionsPage from "../features/suscripciones/pages/SubscriptionsPage";
 import RoutineCreatorPage from "../features/creador_rutinas/components/RoutineCreatorPage";
@@ -100,16 +101,6 @@ export function useTrackPwaVisits() {
 function AdminGuard({ children }) {
   const { isSignedIn, isLoaded } = useAuth();
   const { user } = useUser();
-  const { fetchConAuth } = useApi();
-
-  useEffect(() => {
-    if (isLoaded && isSignedIn && user?.publicMetadata?.role === "admin") {
-      if (!sessionStorage.getItem("skinova_admin_login_logged")) {
-        sessionStorage.setItem("skinova_admin_login_logged", "1");
-        fetchConAuth("/mobil/audit/admin-login", { method: "POST" }).catch(() => {});
-      }
-    }
-  }, [isLoaded, isSignedIn, user?.publicMetadata?.role, fetchConAuth]);
 
   if (!isLoaded) return <FullScreenLoader isVisible={true} text="Verificando permisos..." />;
   if (!isSignedIn) return <Navigate to="/sign-in" replace />;
@@ -135,9 +126,9 @@ function ProtectedModule({ children }) {
 
 function Home() {
   const { isSignedIn, isLoaded } = useAuth();
-  const { user } = useUser();
+  const { user, isLoaded: isUserLoaded } = useUser();
 
-  if (!isLoaded) return <FullScreenLoader isVisible={true} text="Cargando..." />;
+  if (!isLoaded || !isUserLoaded) return <FullScreenLoader isVisible={true} text="Cargando..." />;
   if (!isSignedIn) return <Navigate to="/sign-in" replace />;
 
   if (user?.publicMetadata?.role === "admin") {
@@ -145,31 +136,13 @@ function Home() {
   }
 
   return (
-    <OnboardingGate>
+    <OnboardingGate key={user?.id}>
       <ProfileProvider>
         <MainLayout>
-          <div style={{ padding: "1rem" }}>
-            <header style={{ display: "flex", justifyContent: "space-between", marginBottom: "2rem" }}>
-              <h1 style={{ color: "var(--bosque-profundo, #163B35)", fontFamily: "DM Serif Display, serif" }}>
-                Dashboard
-              </h1>
-            </header>
-
-            <div
-              style={{
-                backgroundColor: "var(--salvia, #A9C4B5)",
-                padding: "2rem",
-                borderRadius: "16px",
-                color: "var(--bosque-profundo, #163B35)",
-              }}
-            >
-              <h2>¡Bienvenido a Skinova!</h2>
-              <p>Tu rutina de cuidado consciente comienza aquí.</p>
-            </div>
-          </div>
-        </MainLayout>
-      </ProfileProvider>
-    </OnboardingGate>
+          <DashboardPage user={user} />
+        </MainLayout >
+      </ProfileProvider >
+    </OnboardingGate >
   );
 }
 
@@ -210,6 +183,7 @@ export default function App() {
       <Route path="/admin/usuarios" element={<AdminGuard><GestionUsuarios /></AdminGuard>} />
       <Route path="/admin/rendimiento" element={<AdminGuard><Rendimiento /></AdminGuard>} />
       <Route path="/admin/bitacora" element={<AdminGuard><Bitacora /></AdminGuard>} />
+      <Route path="/admin/logs" element={<AdminGuard><ArchivoLogs /></AdminGuard>} />
       <Route path="/admin/administracion" element={<AdminGuard><Administracion /></AdminGuard>} />
       <Route path="/suscripciones" element={<SubscriptionsPage />} />
       <Route path="/subscriptions" element={<SubscriptionsPage />} />
