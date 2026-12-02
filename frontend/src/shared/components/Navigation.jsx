@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useId } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import { useClerk } from "@clerk/react";
 import {
@@ -40,6 +40,7 @@ const secondaryModules = [
 ];
 
 export default function Navigation() {
+  const secondaryMenuId = useId();
   const [isExpanded, setIsExpanded] = useState(false);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [touchStartY, setTouchStartY] = useState(null);
@@ -123,10 +124,16 @@ export default function Navigation() {
           </div>
         </div>
 
-        {/* Mobile drag indicator */}
-        <div className="mobile-drag-indicator" onClick={() => setIsExpanded((prev) => !prev)}>
-          <div className="drag-bar"></div>
-        </div>
+        <button
+          className="mobile-drag-indicator"
+          type="button"
+          aria-controls={secondaryMenuId}
+          aria-expanded={isExpanded}
+          onClick={() => setIsExpanded((prev) => !prev)}
+        >
+          <span className="drag-bar" aria-hidden="true" />
+          {isExpanded ? "Ocultar opciones" : "Más opciones"}
+        </button>
 
         <div className="nav-content">
           <div className="nav-section">
@@ -150,7 +157,7 @@ export default function Navigation() {
             </ul>
           </div>
 
-          <div className={`nav-section secondary-section ${isExpanded ? "show-mobile" : ""}`}>
+          <div id={secondaryMenuId} className={`nav-section secondary-section ${isExpanded ? "show-mobile" : ""}`}>
             <h3 className="section-title">MÁS OPCIONES</h3>
             <ul className="nav-list">
               {secondaryModules.map((mod) => {
@@ -202,7 +209,7 @@ export default function Navigation() {
 
         {/* Mobile close button (only visible when expanded) */}
         {isExpanded && (
-          <button className="mobile-close-btn" onClick={() => setIsExpanded(false)}>
+          <button className="mobile-close-btn" type="button" aria-label="Cerrar opciones" onClick={() => setIsExpanded(false)}>
             <X size={24} />
           </button>
         )}

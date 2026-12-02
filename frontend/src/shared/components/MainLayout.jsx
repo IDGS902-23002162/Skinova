@@ -7,8 +7,9 @@ export default function MainLayout({ children }) {
       <Navigation />
       <main style={{ 
         flex: 1, 
+        minWidth: 0,
         padding: "24px",
-        paddingBottom: "100px", // space for mobile bottom bar
+        paddingBottom: "calc(120px + env(safe-area-inset-bottom, 0px))",
         maxWidth: "1280px",
         margin: "0 auto",
         width: "100%",
