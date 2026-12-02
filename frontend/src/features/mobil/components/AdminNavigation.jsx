@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { NavLink, useLocation } from "react-router-dom";
+import { useClerk, useUser } from "@clerk/react";
 import {
   LayoutDashboard,
   Users,
@@ -8,8 +9,9 @@ import {
   Settings,
   FileText,
   X,
-  ChevronUp,
+  LogOut,
 } from "lucide-react";
+import { recordAdminLogout } from "./AdminLayout";
 import "./AdminNavigation.css";
 import logoImage from "../../../assets/nuevo-logo-letra-blanca.png";
 
@@ -62,6 +64,14 @@ export default function AdminNavigation() {
   const [isExpanded, setIsExpanded] = useState(false);
   const [touchStartY, setTouchStartY] = useState(null);
   const location = useLocation();
+  const { signOut } = useClerk();
+  const { user } = useUser();
+
+  const handleLogout = () => {
+    setIsExpanded(false);
+    recordAdminLogout(user?.id);
+    signOut({ redirectUrl: "/sign-in" });
+  };
 
   // Cierra el menú expandido al cambiar de ruta en móvil
   useEffect(() => {
@@ -120,6 +130,19 @@ export default function AdminNavigation() {
             </NavLink>
           ))}
         </nav>
+
+        <button
+          type="button"
+          className="admin-nav-item-desktop admin-nav-logout-desktop"
+          onClick={handleLogout}
+        >
+          <span className="admin-nav-item-icon">
+            <LogOut size={20} strokeWidth={1.8} />
+          </span>
+          <span className="admin-nav-item-text">
+            <span className="admin-nav-item-label">Cerrar sesión</span>
+          </span>
+        </button>
       </aside>
 
       {/* ── Bottom Nav Mobile ─────────────────────────────────────── */}
@@ -145,6 +168,15 @@ export default function AdminNavigation() {
               <span>{label}</span>
             </NavLink>
           ))}
+          <button
+            type="button"
+            className="admin-nav-mobile-item admin-nav-mobile-logout"
+            onClick={handleLogout}
+            aria-label="Cerrar sesión"
+          >
+            <LogOut size={20} strokeWidth={1.8} />
+            <span>Salir</span>
+          </button>
         </div>
 
         {/* Panel expandido con sublabels */}
@@ -169,6 +201,18 @@ export default function AdminNavigation() {
                 </span>
               </NavLink>
             ))}
+            <button
+              type="button"
+              className="admin-nav-expanded-item admin-nav-expanded-logout"
+              onClick={handleLogout}
+            >
+              <span className="admin-nav-expanded-icon">
+                <LogOut size={20} strokeWidth={1.8} />
+              </span>
+              <span className="admin-nav-expanded-text">
+                <span className="admin-nav-expanded-label">Cerrar sesión</span>
+              </span>
+            </button>
           </div>
         )}
 

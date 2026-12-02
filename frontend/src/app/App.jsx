@@ -9,7 +9,6 @@ import MaintenanceModal from "../shared/components/MaintenanceModal";
 import { useAppConfig } from "../shared/hooks/useAppConfig";
 import LogoutTransition from "../features/autenticacion/components/LogoutTransition";
 import MainLayout from "../shared/components/MainLayout";
-import { useApi } from "../shared/hooks/useApi";
 import DashboardPage from "../features/dashboard/pages/DashboardPage";
 import OnboardingGate from "../features/perfil_salud/components/onboarding/OnboardingGate";
 import ConsultaIaView from "../features/consulta_ia/pages/consulta_ia";
@@ -102,16 +101,6 @@ export function useTrackPwaVisits() {
 function AdminGuard({ children }) {
   const { isSignedIn, isLoaded } = useAuth();
   const { user } = useUser();
-  const { fetchConAuth } = useApi();
-
-  useEffect(() => {
-    if (isLoaded && isSignedIn && user?.publicMetadata?.role === "admin") {
-      if (!sessionStorage.getItem("skinova_admin_login_logged")) {
-        sessionStorage.setItem("skinova_admin_login_logged", "1");
-        fetchConAuth("/mobil/audit/admin-login", { method: "POST" }).catch(() => { });
-      }
-    }
-  }, [isLoaded, isSignedIn, user?.publicMetadata?.role, fetchConAuth]);
 
   if (!isLoaded) return <FullScreenLoader isVisible={true} text="Verificando permisos..." />;
   if (!isSignedIn) return <Navigate to="/sign-in" replace />;

@@ -92,10 +92,10 @@
   color: var(--text-primary, #1f2937);
 }
 
-/* Summary chips (grid simétrico) */
+/* Summary chips (grid simétrico: 8 items -> 4x2 desktop, 2x4 móvil) */
 .bit-summary-row {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: .55rem;
 }
 
@@ -193,6 +193,15 @@
   --evt-color: #163B35;
 }
 
+.evt-system {
+  --evt-color: #64748b;
+  border-style: dashed;
+}
+
+.bit-summary-chip.evt-system.selected {
+  border-style: solid;
+}
+
 /* Toolbar */
 .bit-toolbar {
   display: flex;
@@ -222,18 +231,15 @@
   color: #1D2825;
 }
 
-.bit-filter-btn {
-  display: flex;
+.bit-search-clear {
+  display: inline-flex;
   align-items: center;
-  gap: .4rem;
-  border: 1.5px solid #E7DFD2;
-  background: #fff;
-  color: #2D6658;
-  font-size: .82rem;
-  font-weight: 600;
-  padding: .5rem 1rem;
-  border-radius: 10px;
+  justify-content: center;
+  border: none;
+  background: transparent;
+  color: #7a9a92;
   cursor: pointer;
+  padding: 2px;
 }
 
 /* Log rows */
@@ -259,55 +265,6 @@
 
 .bit-refresh-btn:hover {
   background: #F6F3EC;
-}
-
-.bit-filter-btn.active {
-  border-color: #2D6658;
-  background: #d4ede4;
-}
-
-.bit-filter-panel {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: .5rem;
-  background: #fff;
-  border: 1.5px solid #E7DFD2;
-  border-radius: 12px;
-  padding: .65rem .9rem;
-}
-
-.bit-filter-label {
-  font-size: .78rem;
-  font-weight: 600;
-  color: #5a7a71;
-}
-
-.bit-origin-pill {
-  border: 1px solid #E7DFD2;
-  background: #F6F3EC;
-  color: #163B35;
-  border-radius: 999px;
-  padding: .25rem .75rem;
-  font-size: .76rem;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.bit-origin-pill.selected {
-  background: #163B35;
-  color: #F6F3EC;
-  border-color: #163B35;
-}
-
-.bit-reset-btn {
-  margin-left: auto;
-  background: none;
-  border: none;
-  color: #C98268;
-  font-size: .76rem;
-  font-weight: 600;
-  cursor: pointer;
 }
 
 .bit-logs-list {
@@ -405,6 +362,52 @@
   font-size: .88rem;
 }
 
+/* Paginación */
+.bit-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  background: #fff;
+  border: 1.5px solid #E7DFD2;
+  border-radius: 12px;
+  padding: .6rem .85rem;
+}
+
+.bit-page-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: .3rem;
+  background: #F6F3EC;
+  border: 1px solid #E7DFD2;
+  border-radius: 9px;
+  padding: .45rem .8rem;
+  font-size: .8rem;
+  font-weight: 600;
+  color: #163B35;
+  cursor: pointer;
+  min-height: 40px;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.bit-page-btn:hover:not(:disabled) {
+  background: #2D6658;
+  border-color: #2D6658;
+  color: #F6F3EC;
+}
+
+.bit-page-btn:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
+
+.bit-page-info {
+  font-size: .78rem;
+  color: #5a7a71;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
 .bit-chip-count,
 .bit-log-time {
   font-variant-numeric: tabular-nums;
@@ -418,10 +421,17 @@
   }
 
   .bit-summary-chip,
-  .bit-refresh-btn,
-  .bit-filter-btn,
-  .bit-origin-pill {
+  .bit-refresh-btn {
     min-height: 40px;
+  }
+
+  .bit-pagination {
+    gap: .5rem;
+    padding: .5rem .65rem;
+  }
+
+  .bit-page-btn span {
+    display: none;
   }
 
   .bit-toolbar {
